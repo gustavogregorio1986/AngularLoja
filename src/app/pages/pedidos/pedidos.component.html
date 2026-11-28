@@ -1,0 +1,204 @@
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h1 class="h3 mb-1">Gestão de Pedidos</h1>
+      <p class="text-muted mb-0">Monte pedidos com múltiplos itens, acompanhe o status e confirme pagamentos.</p>
+    </div>
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      (click)="carregarPedidos()"
+      [disabled]="carregandoPedidos"
+    >
+      Atualizar pedidos
+    </button>
+  </div>
+
+  @if (mensagem) {
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+      {{ mensagem }}
+      <button type="button" class="btn-close" (click)="mensagem = ''" aria-label="Fechar"></button>
+    </div>
+  }
+
+  @if (erro) {
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+      {{ erro }}
+      <button type="button" class="btn-close" (click)="erro = ''" aria-label="Fechar"></button>
+    </div>
+  }
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h2 class="h6 mb-0 fw-semibold">Novo Pedido</h2>
+    </div>
+    <div class="card-body">
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <label for="clienteNome" class="form-label fw-medium">Cliente</label>
+          <input
+            id="clienteNome"
+            type="text"
+            class="form-control"
+            [(ngModel)]="clienteNome"
+            name="clienteNome"
+            placeholder="Nome do cliente (opcional)"
+          />
+        </div>
+
+        <div class="col-md-4">
+          <label for="produtoSelect" class="form-label fw-medium">Produto</label>
+          <select
+            id="produtoSelect"
+            class="form-select"
+            [(ngModel)]="produtoSelecionadoId"
+            name="produtoSelecionadoId"
+          >
+            @for (prod of produtos; track prod.id ?? $index) {
+              <option [value]="prod.id">
+                {{ prod.nome }} — {{ prod.preco | currency: 'BRL' }}
+              </option>
+            }
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <label for="qtdItem" class="form-label fw-medium">Quantidade</label>
+          <input
+            id="qtdItem"
+            type="number"
+            min="1"
+            class="form-control"
+            [(ngModel)]="quantidade"
+            name="quantidade"
+          />
+        </div>
+
+        <div class="col-md-2 d-grid align-self-end">
+          <button type="button" class="btn btn-outline-primary" (click)="adicionarItem()">
+            + Adicionar
+          </button>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label for="clienteEmail" class="form-label fw-medium">E-mail do cliente</label>
+          <input
+            id="clienteEmail"
+            type="email"
+            class="form-control"
+            [(ngModel)]="clienteEmail"
+            name="clienteEmail"
+            placeholder="cliente@exemplo.com"
+          />
+        </div>
+      </div>
+
+      @if (itensRascunho.length > 0) {
+        <div class="mb-3">
+          <label class="form-label fw-medium small text-muted">Itens adicionados ao pedido</label>
+          <div class="list-group">
+            @for (item of itensRascunho; track item.produtoId + '-' + $index) {
+              <div class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                  <span class="fw-medium">{{ nomeProduto(item.produtoId) }}</span>
+                  <span class="badge text-bg-secondary ms-2">Qtd: {{ item.quantidade }}</span>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-danger"
+                  (click)="removerItem($index)"
+                >
+                  Remover
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="d-flex justify-content-end">
+        <button
+          type="button"
+          class="btn btn-success px-4"
+          (click)="criarPedido()"
+          [disabled]="enviandoPedido || itensRascunho.length === 0"
+        >
+          @if (enviandoPedido) {
+            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+          }
+          Finalizar Pedido
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h6 mb-0 fw-semibold">Pedidos Registrados</h2>
+      <span class="badge text-bg-light border">{{ pedidos.length }} pedidos</span>
+    </div>
+
+    <div class="card-body p-0">
+      @if (carregandoPedidos) {
+        <div class="text-center py-5">
+          <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Carregando...</span>
+          </div>
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-4">#</th>
+                <th>Cliente</th>
+                <th>Status</th>
+                <th>Valor Total</th>
+                <th class="text-end pe-4">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (pedido of pedidos; track pedido.id ?? $index) {
+                <tr>
+                  <td class="ps-4 text-muted">#{{ pedido.id }}</td>
+                  <td class="fw-medium">{{ pedido.clienteNome || 'Cliente não informado' }}</td>
+                  <td>
+                    <span
+                      class="badge rounded-pill"
+                      [class]="
+                        pedido.status === 'Pago' || pedido.status === 'Confirmado'
+                          ? 'text-bg-success'
+                          : 'text-bg-warning text-dark'
+                      "
+                    >
+                      {{ pedido.status || 'Pendente' }}
+                    </span>
+                  </td>
+                  <td class="fw-semibold">{{ (pedido.valorTotal ?? 0) | currency: 'BRL' }}</td>
+                  <td class="text-end pe-4">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-primary"
+                      (click)="confirmarPagamento(pedido.id)"
+                      [disabled]="pedido.status === 'Pago' || pedido.status === 'Confirmado'"
+                    >
+                      Confirmar pagamento
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="text-center text-muted py-5">
+                    Nenhum pedido registrado até o momento.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  </div>
+</div>
