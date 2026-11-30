@@ -98,29 +98,31 @@ export class PedidosComponent implements OnInit {
   }
 
   criarPedido(): void {
-    this.erro = '';
-    this.mensagem = '';
+  this.erro = '';
+  this.mensagem = '';
 
-    const nomeLimpo = this.clienteNome.trim();
-    const emailLimpo = this.clienteEmail.trim();
+  const nomeLimpo = this.clienteNome.trim();
+  const emailLimpo = this.clienteEmail.trim();
 
-    if (!emailLimpo) {
-      this.erro = 'Informe o e-mail do cliente antes de finalizar.';
-      return;
-    }
+  if (!emailLimpo) {
+    this.erro = 'Informe o e-mail do cliente antes de finalizar.';
+    return;
+  }
 
-    if (this.itensRascunho.length === 0) {
-      this.erro = 'Adicione pelo menos um item ao pedido antes de finalizar.';
-      return;
-    }
+  if (this.itensRascunho.length === 0) {
+    this.erro = 'Adicione pelo menos um item ao pedido antes de finalizar.';
+    return;
+  }
 
-    this.enviandoPedido = true;
-    const payload: CriarPedidoRequest = {
-      clienteNome: nomeLimpo || undefined,
-      clienteEmail: emailLimpo,
-      itens: this.itensRascunho
-    };
+  this.enviandoPedido = true;
 
+  const payload: CriarPedidoRequest = {
+    clienteNome: nomeLimpo || undefined, // ou nomeLimpo, se o DTO no C# exigir string
+    clienteEmail: emailLimpo,
+    itens: this.itensRascunho
+  };
+
+  try {
     this.pedidoService.criar(payload).subscribe({
       next: () => {
         this.clienteNome = '';
@@ -132,12 +134,26 @@ export class PedidosComponent implements OnInit {
         this.carregarProdutos();
       },
       error: (err) => {
-        console.error(err);
-        this.erro = 'Falha ao enviar o pedido para a API.';
+        console.error('Erro ao criar pedido:', err);
+
+        const mensagemApi =
+          err?.error?.mensagem ||
+          err?.error?.title ||
+          (typeof err?.error === 'string' ? err.error : null);
+
+        this.erro = mensagemApi
+          ? `${mensagemApi} (status ${err.status ?? 'desconhecido'})`
+          : `Falha ao enviar o pedido para a API (status ${err?.status ?? 0}). Verifique se a API está rodando e o CORS está liberado.`;
+
         this.enviandoPedido = false;
       }
     });
+  } catch (err) {
+    console.error('Erro inesperado antes do envio:', err);
+    this.erro = 'Erro inesperado ao preparar o envio do pedido.';
+    this.enviandoPedido = false;
   }
+}
 
   confirmarPagamento(pedidoId?: number): void {
     if (!pedidoId) return;
